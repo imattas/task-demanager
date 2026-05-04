@@ -30,7 +30,11 @@ pub fn show(rend: &mut Renderer, save: &mut Save) -> std::io::Result<()> {
 
     loop {
         pump_resize(rend)?;
-        let procs = procs::collect(&mut sys, save.mcafee);
+        let procs = if save.mcafee {
+            procs::collect_with_norton(&mut sys, save.norton)
+        } else {
+            procs::collect(&mut sys, false)
+        };
         if procs.is_empty() {
             empty_screen(rend)?;
             return Ok(());
@@ -55,7 +59,11 @@ pub fn show(rend: &mut Renderer, save: &mut Save) -> std::io::Result<()> {
         let shots = save.clip + 1;
         for shot in 0..shots {
             pump_resize(rend)?;
-            let procs = procs::collect(&mut sys, save.mcafee);
+            let procs = if save.mcafee {
+                procs::collect_with_norton(&mut sys, save.norton)
+            } else {
+                procs::collect(&mut sys, false)
+            };
             if procs.is_empty() {
                 break;
             }
@@ -72,13 +80,40 @@ pub fn show(rend: &mut Renderer, save: &mut Save) -> std::io::Result<()> {
                 save.total_kills += 1;
                 write_save(save);
                 let raw = if jackpot {
-                    format!("{}    >>> JACKPOT x10 <<<    +{} $", msg, comma(coins))
+                    let jmult = 10 + 5 * save.darkweb;
+                    format!("{}    >>> JACKPOT x{} <<<    +{} $", msg, jmult, comma(coins))
                 } else {
                     format!("{}    +{} $", msg, comma(coins))
                 };
                 let (m, st) = kill_msg(&raw);
                 last_msg = m;
                 last_st = st;
+
+                // quantum computing: 15% chance of a free bonus kill
+                if save.quantum && rand::rng().random::<f64>() < 0.15 {
+                    let fresh = if save.mcafee {
+                        procs::collect_with_norton(&mut sys, save.norton)
+                    } else {
+                        procs::collect(&mut sys, false)
+                    };
+                    if !fresh.is_empty() {
+                        let bi = rand::rng().random_range(0..fresh.len());
+                        let bonus = fresh[bi].clone();
+                        let (bok, bmsg) = procs::kill(&sys, bonus.pid, &bonus.name);
+                        if bok {
+                            let mut bjackpot = false;
+                            let bcoins = payout(save, &bonus, &mut bjackpot);
+                            save.coins = save.coins.saturating_add(bcoins);
+                            save.total_kills += 1;
+                            write_save(save);
+                            let braw = format!("QUANTUM BONUS: {}    +{} $", bmsg, comma(bcoins));
+                            let (bm, bst) = kill_msg(&braw);
+                            kill_flash(rend, save, &fresh, bi, &bonus, true, &bmsg)?;
+                            last_msg = bm;
+                            last_st = bst;
+                        }
+                    }
+                }
             } else {
                 let (m, st) = miss_msg(&msg);
                 last_msg = m;
@@ -146,8 +181,18 @@ fn spin(
 ) -> std::io::Result<usize> {
     let n = procs.len();
     let target: usize = rand::rng().random_range(0..n);
+
+    // nitro = near-instant (4 steps), overclock shaves more steps, defrag shaves some
     let base: i32 = rand::rng().random_range(BASE_SPIN_MIN..BASE_SPIN_MAX);
-    let steps = (base - save.defrag as i32 * 5).max(12) as usize;
+    let steps = if save.nitro {
+        4usize
+    } else {
+        (base
+            - save.defrag as i32 * 4
+            - save.overclock as i32 * 7
+            - save.turbo as i32 * 3)
+            .max(6) as usize
+    };
     let mut offset: usize = rand::rng().random_range(0..n);
 
     let prefix = if shots_total > 1 {
@@ -171,14 +216,15 @@ fn spin(
             draw_wheel(b, &l, procs, offset);
             let status = format!(
                 "{}*click*  *click*  *click*    targets: {} ",
-                prefix,
-                n,
+                prefix, n,
             );
             draw_status(b, &l, &status);
         }
         rend.present()?;
         let t = i as f64 / (steps - 1).max(1) as f64;
-        let delay = (0.015 + 0.22 * t.powf(2.4)) * (1.0 - 0.10 * save.defrag as f64).max(0.30);
+        // turbo shrinks the delay multiplier further beyond defrag
+        let turbo_factor = (1.0 - 0.08 * save.defrag as f64 - 0.06 * save.turbo as f64).max(0.15);
+        let delay = (0.015 + 0.22 * t.powf(2.4)) * turbo_factor;
         std::thread::sleep(Duration::from_secs_f64(delay));
     }
     Ok(offset)
@@ -233,15 +279,23 @@ fn kill_flash(
 }
 
 fn payout(save: &Save, p: &Proc, jackpot: &mut bool) -> u64 {
-    let mut v: f64 = if p.infected { 25.0 } else { 5.0 };
+    let base: f64 = if p.infected { 25.0 } else { 5.0 };
+    let mut v = base;
+    // stackable multipliers
     v *= 1.0 + 0.25 * save.ram as f64;
-    if save.rust_kernel {
-        v *= 2.0;
-    }
+    v *= 1.0 + 0.08 * save.rgb as f64;
+    v *= 1.0 + 0.12 * save.intern as f64;
+    // one-time doublers
+    if save.rust_kernel { v *= 2.0; }
+    if save.del_sys32   { v *= 2.0; }
+    if save.god_mode    { v *= 5.0; }
+    // jackpot roll
     if save.lucky > 0 {
         let chance = 0.05 * save.lucky as f64;
         if rand::rng().random::<f64>() < chance {
-            v *= 10.0;
+            // darkweb boosts the jackpot multiplier (base 10×, +5× per level)
+            let jmult = 10.0 + 5.0 * save.darkweb as f64;
+            v *= jmult;
             *jackpot = true;
         }
     }
