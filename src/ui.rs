@@ -10,7 +10,7 @@
 
 use crate::procs::Proc;
 use crate::render::{
-    ARROW_FG, BOX_FG, Buffer, COIN_FG, D1, D2, D3, DIM2, HINT_FG, INF_FG, KILL_BG, KILL_FG,
+    ARROW_FG, BOX_FG, Buffer, COIN_FG, CRIT_FG, D1, D2, D3, HINT_FG, INF_FG, KILL_BG, KILL_FG,
     MISS_BG, MISS_FG, SEL_BG, SEL_FG, SPIN_BG, SPIN_FG, STATUS_FG, Style, TITLE_BG, TITLE_FG,
 };
 use crate::save::Save;
@@ -101,10 +101,16 @@ pub fn draw_box(b: &mut Buffer, l: &Layout, title: &str) {
         }
         let st_t = Style::inv(TITLE_FG, TITLE_BG);
         for c in padded.chars() {
-            if cx < x1 { b.set(cx, y0, c, st_t); cx += 1; }
+            if cx < x1 {
+                b.set(cx, y0, c, st_t);
+                cx += 1;
+            }
         }
         for _ in 0..right_fill {
-            if cx < x1 { b.set(cx, y0, '\u{2550}', st); cx += 1; }
+            if cx < x1 {
+                b.set(cx, y0, '\u{2550}', st);
+                cx += 1;
+            }
         }
     } else {
         for x in (x0 + 1)..x1 {
@@ -170,8 +176,27 @@ pub fn draw_chrome(b: &mut Buffer, l: &Layout, label: &str, _sub: &str, spinning
 // ───────────────────────────── wheel ─────────────────────────────
 
 fn fmt_row(p: &Proc, width: usize) -> String {
-    let tag = if p.infected { "  [!]" } else { "" };
-    let raw = format!("  PID {:>6}  |  {}{}", p.pid, p.name, tag);
+    let mut tags = Vec::new();
+    if p.critical {
+        tags.push("[SYS]");
+    }
+    if p.special.is_some() {
+        tags.push("[WEDGE]");
+    }
+    if p.infected {
+        tags.push("[!]");
+    }
+    let tag = if tags.is_empty() {
+        String::new()
+    } else {
+        format!("  {}", tags.join(" "))
+    };
+    let ident = if p.special.is_some() {
+        "ACTION".to_string()
+    } else {
+        format!("PID {:>6}", p.pid)
+    };
+    let raw = format!("  {:<10} |  {}{}", ident, p.name, tag);
     let mut s: String = if raw.chars().count() > width.saturating_sub(2) {
         let take = width.saturating_sub(5);
         let mut t: String = raw.chars().take(take).collect();
@@ -200,8 +225,18 @@ pub fn draw_wheel(b: &mut Buffer, l: &Layout, procs: &[Proc], offset: usize) {
         let text = fmt_row(p, l.box_w as usize);
         let st = if i as i32 == mid {
             Style::inv(SEL_FG, SEL_BG)
+        } else if p.critical {
+            if dist == 1 {
+                Style::bold(CRIT_FG)
+            } else {
+                Style::fg(CRIT_FG)
+            }
         } else if p.infected {
-            if dist == 1 { Style::fg(INF_FG) } else { Style::dim(INF_FG) }
+            if dist == 1 {
+                Style::fg(INF_FG)
+            } else {
+                Style::dim(INF_FG)
+            }
         } else {
             match dist {
                 1 => Style::fg(D1),
@@ -227,12 +262,17 @@ pub fn draw_kill_overlay(b: &mut Buffer, l: &Layout, p: &Proc, on: bool) {
 
 // ───────────────────────────── status / message helpers ─────────────────
 
-pub fn build_status(save: &Save, targets: usize) -> String {
+pub fn build_status(save: &Save, procs: &[Proc]) -> String {
+    let targets = procs.len();
+    let critical = procs.iter().filter(|p| p.critical).count();
+    let wedges = procs.iter().filter(|p| p.special.is_some()).count();
     format!(
-        " kills: {}    coins: {}    targets: {} ",
+        " kills: {}    coins: {}    targets: {}    sys: {}    wedges: {} ",
         comma(save.total_kills),
         comma(save.coins),
         targets,
+        critical,
+        wedges,
     )
 }
 
@@ -241,16 +281,15 @@ pub fn kill_msg(msg: &str) -> (String, Style) {
 }
 
 pub fn miss_msg(msg: &str) -> (String, Style) {
-    (format!("  *click*  {}  ", msg), Style::inv(MISS_FG, MISS_BG))
+    (
+        format!("  *click*  {}  ", msg),
+        Style::inv(MISS_FG, MISS_BG),
+    )
 }
 
 // ───────────────────────────── small reusable widgets ─────────────────
 
-pub fn draw_centered_box(b: &mut Buffer, top: u16, w: u16, h: u16, x: u16) {
-    draw_titled_box(b, top, w, h, x, "");
-}
-
-/// Like `draw_centered_box` but embeds `title` (with TITLE_FG/BG) into the top border.
+/// Draw a box and optionally embed `title` in the top border.
 pub fn draw_titled_box(b: &mut Buffer, top: u16, w: u16, h: u16, x: u16, title: &str) {
     let st = Style::fg(BOX_FG);
     let x1 = x + w - 1;
@@ -274,10 +313,16 @@ pub fn draw_titled_box(b: &mut Buffer, top: u16, w: u16, h: u16, x: u16, title: 
         }
         let st_t = Style::inv(TITLE_FG, TITLE_BG);
         for c in padded.chars() {
-            if cx < x1 { b.set(cx, y0, c, st_t); cx += 1; }
+            if cx < x1 {
+                b.set(cx, y0, c, st_t);
+                cx += 1;
+            }
         }
         for _ in 0..right_fill {
-            if cx < x1 { b.set(cx, y0, '\u{2550}', st); cx += 1; }
+            if cx < x1 {
+                b.set(cx, y0, '\u{2550}', st);
+                cx += 1;
+            }
         }
     } else {
         for cx in (x + 1)..x1 {
@@ -313,13 +358,18 @@ pub fn draw_ribbon(b: &mut Buffer, _l: &Layout, save: &Save, y: u16) {
     if save.rust_kernel {
         parts.push("RUST KERNEL".into());
     }
+    if save.bsod_wedge {
+        parts.push("BSOD WEDGE".into());
+    }
+    if save.soft_brick_wedge {
+        parts.push("BRICK WEDGE".into());
+    }
+    if save.blackout_wedge {
+        parts.push("BLACKOUT".into());
+    }
     if parts.is_empty() {
         return;
     }
     let s = format!("[ {} ]", parts.join("  ::  "));
     b.str_center(y, &s, Style::fg(COIN_FG));
-}
-
-pub fn draw_dim2_line(b: &mut Buffer, y: u16, s: &str) {
-    b.str_center(y, s, Style::fg(DIM2));
 }

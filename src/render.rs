@@ -22,7 +22,6 @@ use crossterm::{
 // ───────────────────────────── palette ─────────────────────────────
 // Matches the original Python ANSI palette:
 //   title   white on red bold       (fg 97 / bg 41)
-//   sub     dim grey                (fg 90)
 //   box     dim grey                (fg 90)
 //   arrows  bright red bold         (fg 91)
 //   center  black on bright yellow  (fg 30 / bg 103)
@@ -32,31 +31,94 @@ use crossterm::{
 //   miss    black on white          (fg 30 / bg 47)
 //   spin    black on yellow bold    (fg 30 / bg 43)
 
-pub const TITLE_FG: Color = Color::Rgb { r: 240, g: 240, b: 240 };
-pub const TITLE_BG: Color = Color::Rgb { r: 180, g: 40, b: 40 };
-pub const SUB_FG: Color = Color::Rgb { r: 120, g: 120, b: 120 };
-pub const BOX_FG: Color = Color::Rgb { r: 120, g: 120, b: 120 };
-pub const ARROW_FG: Color = Color::Rgb { r: 235, g: 80, b: 80 };
+pub const TITLE_FG: Color = Color::Rgb {
+    r: 240,
+    g: 240,
+    b: 240,
+};
+pub const TITLE_BG: Color = Color::Rgb {
+    r: 180,
+    g: 40,
+    b: 40,
+};
+pub const BOX_FG: Color = Color::Rgb {
+    r: 120,
+    g: 120,
+    b: 120,
+};
+pub const ARROW_FG: Color = Color::Rgb {
+    r: 235,
+    g: 80,
+    b: 80,
+};
 pub const SEL_FG: Color = Color::Rgb { r: 0, g: 0, b: 0 };
-pub const SEL_BG: Color = Color::Rgb { r: 240, g: 210, b: 60 };
-pub const D1: Color = Color::Rgb { r: 230, g: 230, b: 230 };
-pub const D2: Color = Color::Rgb { r: 180, g: 180, b: 180 };
-pub const D3: Color = Color::Rgb { r: 110, g: 110, b: 110 };
-pub const STATUS_FG: Color = Color::Rgb { r: 90, g: 210, b: 230 };
-pub const KILL_FG: Color = Color::Rgb { r: 240, g: 240, b: 240 };
-pub const KILL_BG: Color = Color::Rgb { r: 180, g: 40, b: 40 };
+pub const SEL_BG: Color = Color::Rgb {
+    r: 240,
+    g: 210,
+    b: 60,
+};
+pub const D1: Color = Color::Rgb {
+    r: 230,
+    g: 230,
+    b: 230,
+};
+pub const D2: Color = Color::Rgb {
+    r: 180,
+    g: 180,
+    b: 180,
+};
+pub const D3: Color = Color::Rgb {
+    r: 110,
+    g: 110,
+    b: 110,
+};
+pub const STATUS_FG: Color = Color::Rgb {
+    r: 90,
+    g: 210,
+    b: 230,
+};
+pub const KILL_FG: Color = Color::Rgb {
+    r: 240,
+    g: 240,
+    b: 240,
+};
+pub const KILL_BG: Color = Color::Rgb {
+    r: 180,
+    g: 40,
+    b: 40,
+};
 pub const MISS_FG: Color = Color::Rgb { r: 0, g: 0, b: 0 };
-pub const MISS_BG: Color = Color::Rgb { r: 200, g: 200, b: 200 };
+pub const MISS_BG: Color = Color::Rgb {
+    r: 200,
+    g: 200,
+    b: 200,
+};
 pub const SPIN_FG: Color = Color::Rgb { r: 0, g: 0, b: 0 };
-pub const SPIN_BG: Color = Color::Rgb { r: 220, g: 180, b: 30 };
-pub const HINT_FG: Color = Color::Rgb { r: 110, g: 110, b: 110 };
-pub const COIN_FG: Color = Color::Rgb { r: 230, g: 190, b: 70 };
-pub const INF_FG: Color = Color::Rgb { r: 215, g: 110, b: 235 };
-// kept for compatibility with shop/menu styling
-pub const DIM0: Color = D1;
-pub const DIM1: Color = D2;
-pub const DIM2: Color = D3;
-pub const DIM3: Color = Color::Rgb { r: 70, g: 70, b: 70 };
+pub const SPIN_BG: Color = Color::Rgb {
+    r: 220,
+    g: 180,
+    b: 30,
+};
+pub const HINT_FG: Color = Color::Rgb {
+    r: 110,
+    g: 110,
+    b: 110,
+};
+pub const COIN_FG: Color = Color::Rgb {
+    r: 230,
+    g: 190,
+    b: 70,
+};
+pub const INF_FG: Color = Color::Rgb {
+    r: 215,
+    g: 110,
+    b: 235,
+};
+pub const CRIT_FG: Color = Color::Rgb {
+    r: 255,
+    g: 80,
+    b: 80,
+};
 
 // ───────────────────────────── style ─────────────────────────────
 
@@ -83,19 +145,40 @@ impl Default for Style {
 
 impl Style {
     pub fn fg(c: Color) -> Self {
-        Self { fg: c, ..Self::default() }
+        Self {
+            fg: c,
+            ..Self::default()
+        }
     }
     pub fn bold(c: Color) -> Self {
-        Self { fg: c, bold: true, ..Self::default() }
+        Self {
+            fg: c,
+            bold: true,
+            ..Self::default()
+        }
     }
     pub fn dim(c: Color) -> Self {
-        Self { fg: c, dim: true, ..Self::default() }
+        Self {
+            fg: c,
+            dim: true,
+            ..Self::default()
+        }
     }
     pub fn inv(fg: Color, bg: Color) -> Self {
-        Self { fg, bg, bold: true, ..Self::default() }
+        Self {
+            fg,
+            bg,
+            bold: true,
+            ..Self::default()
+        }
     }
     pub fn strike(c: Color) -> Self {
-        Self { fg: c, strike: true, bold: true, ..Self::default() }
+        Self {
+            fg: c,
+            strike: true,
+            bold: true,
+            ..Self::default()
+        }
     }
 }
 
@@ -109,7 +192,10 @@ pub struct Cell {
 
 impl Default for Cell {
     fn default() -> Self {
-        Cell { ch: ' ', st: Style::default() }
+        Cell {
+            ch: ' ',
+            st: Style::default(),
+        }
     }
 }
 
@@ -121,18 +207,52 @@ fn safe_char(ch: char) -> char {
     }
     matches!(
         ch,
-        '\u{2500}' | '\u{2501}' | '\u{2502}' | '\u{2503}'
-            | '\u{250C}' | '\u{2510}' | '\u{2514}' | '\u{2518}'
-            | '\u{251C}' | '\u{2524}' | '\u{252C}' | '\u{2534}' | '\u{253C}'
-            | '\u{2550}' | '\u{2551}' | '\u{2554}' | '\u{2557}'
-            | '\u{255A}' | '\u{255D}' | '\u{2560}' | '\u{2563}'
-            | '\u{2566}' | '\u{2569}' | '\u{256C}'
-            | '\u{2574}' | '\u{2576}' | '\u{2578}' | '\u{257A}'
-            | '\u{25B6}' | '\u{25C0}' | '\u{25BA}' | '\u{25C4}'
-            | '\u{25A0}' | '\u{25A1}' | '\u{25CF}' | '\u{25CB}' | '\u{25C9}'
-            | '\u{2022}' | '\u{2219}' | '\u{2027}'
-            | '\u{2014}' | '\u{2013}'
-            | '\u{2660}' | '\u{2663}' | '\u{2665}' | '\u{2666}'
+        '\u{2500}'
+            | '\u{2501}'
+            | '\u{2502}'
+            | '\u{2503}'
+            | '\u{250C}'
+            | '\u{2510}'
+            | '\u{2514}'
+            | '\u{2518}'
+            | '\u{251C}'
+            | '\u{2524}'
+            | '\u{252C}'
+            | '\u{2534}'
+            | '\u{253C}'
+            | '\u{2550}'
+            | '\u{2551}'
+            | '\u{2554}'
+            | '\u{2557}'
+            | '\u{255A}'
+            | '\u{255D}'
+            | '\u{2560}'
+            | '\u{2563}'
+            | '\u{2566}'
+            | '\u{2569}'
+            | '\u{256C}'
+            | '\u{2574}'
+            | '\u{2576}'
+            | '\u{2578}'
+            | '\u{257A}'
+            | '\u{25B6}'
+            | '\u{25C0}'
+            | '\u{25BA}'
+            | '\u{25C4}'
+            | '\u{25A0}'
+            | '\u{25A1}'
+            | '\u{25CF}'
+            | '\u{25CB}'
+            | '\u{25C9}'
+            | '\u{2022}'
+            | '\u{2219}'
+            | '\u{2027}'
+            | '\u{2014}'
+            | '\u{2013}'
+            | '\u{2660}'
+            | '\u{2663}'
+            | '\u{2665}'
+            | '\u{2666}'
     )
     .then_some(ch)
     .unwrap_or('?')
@@ -162,7 +282,10 @@ impl Buffer {
             return;
         }
         let i = y as usize * self.w as usize + x as usize;
-        self.cells[i] = Cell { ch: safe_char(ch), st };
+        self.cells[i] = Cell {
+            ch: safe_char(ch),
+            st,
+        };
     }
 
     pub fn str(&mut self, mut x: u16, y: u16, s: &str, st: Style) {
@@ -179,15 +302,6 @@ impl Buffer {
         let len = s.chars().count() as u16;
         let x = self.w.saturating_sub(len) / 2;
         self.str(x, y, s, st);
-    }
-
-    pub fn fill_row(&mut self, y: u16, ch: char, st: Style) {
-        if y >= self.h {
-            return;
-        }
-        for x in 0..self.w {
-            self.set(x, y, ch, st);
-        }
     }
 }
 
@@ -258,6 +372,7 @@ impl Renderer {
                     let cell = self.back.cells[y * w + cx];
                     if cell.st != self.last_style {
                         queue!(out, ResetColor)?;
+                        queue!(out, SetAttribute(Attribute::Reset))?;
                         if cell.st.bold {
                             queue!(out, SetAttribute(Attribute::Bold))?;
                         }
@@ -284,6 +399,7 @@ impl Renderer {
             }
         }
         queue!(out, ResetColor)?;
+        queue!(out, SetAttribute(Attribute::Reset))?;
         self.last_style = Style::default();
         out.flush()
     }

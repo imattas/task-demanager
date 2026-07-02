@@ -23,7 +23,11 @@ pub fn show(rend: &mut Renderer, save: &mut Save) -> std::io::Result<()> {
             let by = 2u16;
             draw_titled_box(b, by, bw, bh, bx, "RESET SAVE");
 
-            b.str_center(by + 2, "  wipe all coins and upgrades?  ", Style::inv(KILL_FG, KILL_BG));
+            b.str_center(
+                by + 2,
+                "  wipe all coins and upgrades?  ",
+                Style::inv(KILL_FG, KILL_BG),
+            );
             b.str_center(by + 3, "  this cannot be undone  ", Style::fg(D2));
 
             // hint immediately below box

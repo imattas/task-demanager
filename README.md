@@ -1,59 +1,97 @@
-# Task Unmanager (Rust) — *Roulette for your PC*
+# Task Unmanager
 
-> keeps killing processes Russian Roulette style, until your machine crashes
+Task Unmanager is process roulette for a VM or a computer you do not care
+about. It spins through live PIDs and purchased catastrophe wedges, lands on
+one, and tries to terminate or trigger it.
 
-A terminal UI that spins a wheel of running PIDs. Whatever the arrows land on
-gets killed. Earn coins per kill, spend them in the Shop on increasingly
-unhinged "upgrades" until either you're rich or your machine isn't.
+This is intentionally dangerous. Killing the wrong process can crash the
+desktop, terminate your terminal, force a logout, reboot the machine, kernel
+panic Linux, or blue-screen Windows. Run it only inside a disposable VM, test
+box, or throwaway install.
 
-Renders **in place** — frames overwrite the same cells; no scrolling.
+## What it does
 
-## Build & run
+- Targets every visible process except Task Unmanager itself.
+- Tags high-risk process names as `[SYS]` and purchased action targets as
+  `[WEDGE]`.
+- Pays extra for `[SYS]`, infected `[!]`, and catastrophe wedge hits.
+- Persists coins and upgrades in:
+  - Windows: `%APPDATA%\TaskUnmanager\save.txt`
+  - Linux: `$HOME/TaskUnmanager/save.txt` when `APPDATA` is unset
+
+## Windows behavior
+
+- Launches elevated through the embedded `requireAdministrator` manifest.
+- If needed, relaunches through `ShellExecuteW("runas")`.
+- Best-effort enables the most relevant token privileges Windows will grant:
+  `SeDebugPrivilege`, ownership/backup/restore/shutdown/load-driver related
+  privileges, quota/token privileges, and `SeTcbPrivilege` when assigned.
+- Process kills try escalating access masks first, then:
+  `TerminateProcess`, `taskkill /PID <pid> /T /F`, and sysinfo fallback.
+- BSOD wedge attempts to terminate critical Windows processes.
+- Soft-brick wedge kills shell/session processes and sends a forced reboot.
+- Blackout wedge attempts to terminate every visible process except itself.
+
+## Linux behavior
+
+- Non-root runs try to relaunch through `sudo` unless `--no-elevate` is used.
+- Process kills try `kill -9` first, then sysinfo fallback.
+- Kernel-panic wedge writes `c` to `/proc/sysrq-trigger` when root and kernel
+  sysrq policy allow it.
+- Soft-brick wedge tries `systemctl reboot --force --force`, then `reboot -f`.
+- Blackout wedge sends `SIGKILL` to visible processes except itself.
+
+## Build and run
 
 ```powershell
-cd task_unmanager_rs
 cargo run --release
 ```
 
-The release binary embeds a `requireAdministrator` UAC manifest, so launching
-it triggers the elevation prompt. There is also a runtime fallback that
-re-launches via `ShellExecuteW("runas")` if for some reason the manifest
-didn't apply. Pass `--no-elevate` to skip both.
+For non-elevated development only:
 
-## Main menu
-
-```
- [P] Play Russian Roulette
- [S] Shop
- [R] Reset Save
- [Q] Quit
+```powershell
+cargo run -- --no-elevate
 ```
 
-`↑/↓` to navigate, `ENTER` to confirm, or use the bracketed shortcut keys.
+## Controls
 
-## Shop
+Main menu:
 
-| upgrade                  | effect                                                 |
-|--------------------------|--------------------------------------------------------|
-| Download More RAM        | +25% coins per kill (stackable up to ×10)              |
-| Defrag Hard Drive        | Faster wheel spin (stackable up to ×5)                 |
-| Bigger Magazine          | +1 kill per trigger pull (stackable up to ×4)          |
-| Lucky Charm              | +5% chance of 10× JACKPOT payout per kill (×5)         |
-| Download McAfee          | Marks "infected" processes worth 5× coins              |
-| Rewrite Kernel in Rust   | 2× all coin gains, gold theme. Blazingly unsafe.       |
+```text
+Up/Down     move selection
+Enter       choose
+P/S/R/Q     play, shop, reset, quit
+Esc         quit/back
+```
 
-Save state lives at `%APPDATA%\TaskUnmanager\save.txt`.
+In game:
 
-## Controls in-game
+```text
+Space/Enter spin and fire
+S           open shop
+Q/Esc       back to menu
+```
 
-| key             | action                |
-|-----------------|-----------------------|
-| `SPACE`/`ENTER` | spin the wheel & fire |
-| `Q` / `ESC`     | back to main menu     |
+Shop:
 
-No processes are off-limits. The trigger always pulls; the wheel always
-lands on something; that something always dies (subject only to the OS
-returning access-denied). Everything in `tasklist` is a valid target,
-including SYSTEM-critical processes. Have fun.
+```text
+Up/Down     move selection
+Enter       buy selected upgrade
+Esc/Q       back
+```
 
-**Do not run this on a machine you care about.**
+## Catastrophe wedges
+
+The shop can add these action targets directly to the roulette wheel:
+
+- `Add BSOD Wedge`: Windows critical-process crash attempt, or Linux kernel
+  panic attempt.
+- `Add Soft-Brick Wedge`: shell/session shredding plus forced reboot. It does
+  not wipe disks or delete system files.
+- `Add Blackout Wedge`: best-effort kill sweep over visible processes.
+
+## Notes
+
+Protected Process Light, kernel policy, PID namespaces, capabilities, and
+access-denied responses can still make targets survive. That is the OS winning
+the coin toss, not a bug in the game loop.

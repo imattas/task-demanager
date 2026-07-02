@@ -29,6 +29,18 @@ fn main() {
         }
     }
 
+    if elevate::is_elevated() {
+        let privilege_results = elevate::enable_maximum_privileges();
+        let enabled = privilege_results.iter().filter(|(_, r)| r.is_ok()).count();
+        let denied = privilege_results.len().saturating_sub(enabled);
+        if enabled > 0 {
+            eprintln!("armed {enabled} elevated token privilege(s).");
+        }
+        if denied > 0 {
+            eprintln!("warning: {denied} elevated token privilege(s) were unavailable.");
+        }
+    }
+
     if let Err(e) = app::run() {
         eprintln!("fatal: {e}");
         std::process::exit(1);

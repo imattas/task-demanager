@@ -17,7 +17,7 @@ use crate::ui::{
 };
 use crate::util::comma;
 
-const SUB: &str = "keep killing processes until your machine crashes";
+const SUB: &str = "no safe-list. no mercy. VM-only.";
 const BASE_SPIN_MIN: i32 = 35;
 const BASE_SPIN_MAX: i32 = 60;
 const KILL_FLASH_FRAMES: usize = 6;
@@ -30,11 +30,7 @@ pub fn show(rend: &mut Renderer, save: &mut Save) -> std::io::Result<()> {
 
     loop {
         pump_resize(rend)?;
-        let procs = if save.mcafee {
-            procs::collect_with_norton(&mut sys, save.norton)
-        } else {
-            procs::collect(&mut sys, false)
-        };
+        let procs = collect_targets(&mut sys, save);
         if procs.is_empty() {
             empty_screen(rend)?;
             return Ok(());
@@ -59,17 +55,13 @@ pub fn show(rend: &mut Renderer, save: &mut Save) -> std::io::Result<()> {
         let shots = save.clip + 1;
         for shot in 0..shots {
             pump_resize(rend)?;
-            let procs = if save.mcafee {
-                procs::collect_with_norton(&mut sys, save.norton)
-            } else {
-                procs::collect(&mut sys, false)
-            };
+            let procs = collect_targets(&mut sys, save);
             if procs.is_empty() {
                 break;
             }
             let landed = spin(rend, save, &procs, shot, shots)?;
             let target = procs[landed].clone();
-            let (ok, msg) = procs::kill(&sys, target.pid, &target.name);
+            let (ok, msg) = procs::fire(&sys, &target);
 
             kill_flash(rend, save, &procs, landed, &target, ok, &msg)?;
 
@@ -81,7 +73,12 @@ pub fn show(rend: &mut Renderer, save: &mut Save) -> std::io::Result<()> {
                 write_save(save);
                 let raw = if jackpot {
                     let jmult = 10 + 5 * save.darkweb;
-                    format!("{}    >>> JACKPOT x{} <<<    +{} $", msg, jmult, comma(coins))
+                    format!(
+                        "{}    >>> JACKPOT x{} <<<    +{} $",
+                        msg,
+                        jmult,
+                        comma(coins)
+                    )
                 } else {
                     format!("{}    +{} $", msg, comma(coins))
                 };
@@ -91,15 +88,11 @@ pub fn show(rend: &mut Renderer, save: &mut Save) -> std::io::Result<()> {
 
                 // quantum computing: 15% chance of a free bonus kill
                 if save.quantum && rand::rng().random::<f64>() < 0.15 {
-                    let fresh = if save.mcafee {
-                        procs::collect_with_norton(&mut sys, save.norton)
-                    } else {
-                        procs::collect(&mut sys, false)
-                    };
+                    let fresh = collect_targets(&mut sys, save);
                     if !fresh.is_empty() {
                         let bi = rand::rng().random_range(0..fresh.len());
                         let bonus = fresh[bi].clone();
-                        let (bok, bmsg) = procs::kill(&sys, bonus.pid, &bonus.name);
+                        let (bok, bmsg) = procs::fire(&sys, &bonus);
                         if bok {
                             let mut bjackpot = false;
                             let bcoins = payout(save, &bonus, &mut bjackpot);
@@ -123,6 +116,21 @@ pub fn show(rend: &mut Renderer, save: &mut Save) -> std::io::Result<()> {
     }
 }
 
+fn collect_targets(sys: &mut System, save: &Save) -> Vec<Proc> {
+    let mut targets = if save.mcafee {
+        procs::collect_with_norton(sys, save.norton)
+    } else {
+        procs::collect(sys, false)
+    };
+    procs::append_special_targets(
+        &mut targets,
+        save.bsod_wedge,
+        save.soft_brick_wedge,
+        save.blackout_wedge,
+    );
+    targets
+}
+
 // ───────────────────────────── frames ─────────────────────────────
 
 fn draw_idle(
@@ -139,7 +147,7 @@ fn draw_idle(
         b.clear();
         draw_chrome(b, &l, "TASK UNMANAGER", SUB, false);
         draw_wheel(b, &l, procs, offset);
-        draw_status(b, &l, &build_status(save, procs.len()));
+        draw_status(b, &l, &build_status(save, procs));
         if !msg.is_empty() {
             draw_message(b, &l, msg, msg_st);
         }
@@ -187,11 +195,8 @@ fn spin(
     let steps = if save.nitro {
         4usize
     } else {
-        (base
-            - save.defrag as i32 * 4
-            - save.overclock as i32 * 7
-            - save.turbo as i32 * 3)
-            .max(6) as usize
+        (base - save.defrag as i32 * 4 - save.overclock as i32 * 7 - save.turbo as i32 * 3).max(6)
+            as usize
     };
     let mut offset: usize = rand::rng().random_range(0..n);
 
@@ -214,9 +219,11 @@ fn spin(
             b.clear();
             draw_chrome(b, &l, "TASK UNMANAGER", SUB, true);
             draw_wheel(b, &l, procs, offset);
+            let critical = procs.iter().filter(|p| p.critical).count();
+            let wedges = procs.iter().filter(|p| p.special.is_some()).count();
             let status = format!(
-                "{}*click*  *click*  *click*    targets: {} ",
-                prefix, n,
+                "{}*click*  *click*  *click*    targets: {}    sys: {}    wedges: {} ",
+                prefix, n, critical, wedges,
             );
             draw_status(b, &l, &status);
         }
@@ -248,7 +255,7 @@ fn kill_flash(
             b.clear();
             draw_chrome(b, &l, "TASK UNMANAGER", SUB, false);
             draw_wheel(b, &l, procs, offset);
-            draw_status(b, &l, &build_status(save, procs.len()));
+            draw_status(b, &l, &build_status(save, procs));
             draw_message(b, &l, &m, st);
         }
         rend.present()?;
@@ -267,7 +274,7 @@ fn kill_flash(
             draw_chrome(b, &l, "TASK UNMANAGER", SUB, false);
             draw_wheel(b, &l, procs, offset);
             draw_kill_overlay(b, &l, target, on);
-            draw_status(b, &l, &build_status(save, procs.len()));
+            draw_status(b, &l, &build_status(save, procs));
             if on {
                 draw_message(b, &l, &m, st);
             }
@@ -279,16 +286,30 @@ fn kill_flash(
 }
 
 fn payout(save: &Save, p: &Proc, jackpot: &mut bool) -> u64 {
-    let base: f64 = if p.infected { 25.0 } else { 5.0 };
+    let base: f64 = match p.special {
+        Some(kind) => kind.base_payout(),
+        None => match (p.critical, p.infected) {
+            (true, true) => 150.0,
+            (true, false) => 75.0,
+            (false, true) => 25.0,
+            (false, false) => 5.0,
+        },
+    };
     let mut v = base;
     // stackable multipliers
     v *= 1.0 + 0.25 * save.ram as f64;
     v *= 1.0 + 0.08 * save.rgb as f64;
     v *= 1.0 + 0.12 * save.intern as f64;
     // one-time doublers
-    if save.rust_kernel { v *= 2.0; }
-    if save.del_sys32   { v *= 2.0; }
-    if save.god_mode    { v *= 5.0; }
+    if save.rust_kernel {
+        v *= 2.0;
+    }
+    if save.del_sys32 {
+        v *= 2.0;
+    }
+    if save.god_mode {
+        v *= 5.0;
+    }
     // jackpot roll
     if save.lucky > 0 {
         let chance = 0.05 * save.lucky as f64;

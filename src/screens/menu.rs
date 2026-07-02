@@ -5,16 +5,16 @@ use std::time::Duration;
 use crossterm::event::KeyCode;
 
 use crate::input::next_key;
-use crate::render::{D2, D3, HINT_FG, Renderer, SEL_BG, SEL_FG, Style};
+use crate::render::{D2, D3, HINT_FG, KILL_BG, KILL_FG, Renderer, SEL_BG, SEL_FG, Style};
 use crate::save::Save;
 use crate::screens::Choice;
 use crate::ui::{Layout, draw_ribbon, draw_titled_box};
 
 const ITEMS: &[(&str, &str)] = &[
-    ("PLAY", "pull the trigger"),
-    ("SHOP", "spend your blood money"),
-    ("RESET", "wipe save data"),
-    ("QUIT", "walk away"),
+    ("PLAY", "spin the live process chamber"),
+    ("SHOP", "buy objectively worse ideas"),
+    ("RESET", "burn the save file"),
+    ("QUIT", "leave before it notices"),
 ];
 
 pub fn show(rend: &mut Renderer, save: &Save) -> std::io::Result<Choice> {
@@ -36,7 +36,9 @@ pub fn show(rend: &mut Renderer, save: &Save) -> std::io::Result<Choice> {
             for (i, (label, desc)) in ITEMS.iter().enumerate() {
                 let label_y = by + 2 + i as u16 * 2;
                 let desc_y = label_y + 1;
-                if label_y >= by + bh - 1 { break; }
+                if label_y >= by + bh - 1 {
+                    break;
+                }
 
                 let max_chars = (bw as usize).saturating_sub(6);
                 let line = if i == sel {
@@ -45,9 +47,15 @@ pub fn show(rend: &mut Renderer, save: &Save) -> std::io::Result<Choice> {
                     format!("     {:<8}      {}", label, desc)
                 };
                 let mut padded: String = line.chars().take(max_chars).collect();
-                while padded.chars().count() < max_chars { padded.push(' '); }
+                while padded.chars().count() < max_chars {
+                    padded.push(' ');
+                }
 
-                let st = if i == sel { Style::inv(SEL_FG, SEL_BG) } else { Style::fg(D2) };
+                let st = if i == sel {
+                    Style::inv(SEL_FG, SEL_BG)
+                } else {
+                    Style::fg(D2)
+                };
                 b.str(bx + 2, label_y, &padded, st);
 
                 // faint description row (only for non-selected, to reduce noise)
@@ -57,14 +65,25 @@ pub fn show(rend: &mut Renderer, save: &Save) -> std::io::Result<Choice> {
                 }
             }
 
-            // upgrade ribbon below the box
-            let ribbon_y = by + bh + 1;
-            if ribbon_y < l.h { draw_ribbon(b, &l, save, ribbon_y); }
-
             // nav hint immediately below box bottom border
             let hint_y = by + bh;
             if hint_y < l.h {
                 b.str_center(hint_y, " up/down + ENTER     ESC quit ", Style::fg(HINT_FG));
+            }
+
+            let danger_y = by + bh + 1;
+            if danger_y < l.h {
+                b.str_center(
+                    danger_y,
+                    " ROOT/ADMIN KILL ROULETTE - SYSTEM PIDS AND WEDGES ARE LIVE ",
+                    Style::inv(KILL_FG, KILL_BG),
+                );
+            }
+
+            // upgrade ribbon below the warning line
+            let ribbon_y = by + bh + 3;
+            if ribbon_y < l.h {
+                draw_ribbon(b, &l, save, ribbon_y);
             }
         }
         rend.present()?;
